@@ -1,1 +1,0 @@
-# 100masu-Kisan-Gemini
