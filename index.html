@@ -1,162 +1,404 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GitHub百ます計算</title>
-    <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; text-align: center; background-color: #f4f6f8; padding: 20px; }
-        h1 { color: #333; }
-        .controls { margin-bottom: 20px; }
-        button { padding: 10px 20px; font-size: 16px; cursor: pointer; background-color: #2ea44f; color: white; border: none; border-radius: 6px; margin: 5px; }
-        button:hover { background-color: #2c974b; }
-        button.reset { background-color: #d73a49; }
-        button.reset:hover { background-color: #cb2431; }
-        
-        #timer { font-size: 24px; font-weight: bold; margin: 15px 0; color: #0366d6; }
-        
-        table { margin: 0 auto; border-collapse: collapse; background-color: white; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        th, td { border: 1px solid #dfe2e5; width: 40px; height: 40px; text-align: center; vertical-align: middle; padding: 0; }
-        th { background-color: #f6f8fa; font-weight: bold; color: #24292e; }
-        
-        /* 入力欄のスタイル */
-        input { width: 100%; height: 100%; border: none; text-align: center; font-size: 18px; outline: none; box-sizing: border-box; }
-        input:focus { background-color: #e1f0ff; }
-        
-        /* 採点後のスタイル */
-        .correct { background-color: #d4edda !important; color: #155724; font-weight: bold; }
-        .incorrect { background-color: #f8d7da !important; color: #721c24; }
-    </style>
-</head>
-<body>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>百ます足し算（10×10）</title>
 
-    <h1>🧮 GitHub 百ます計算</h1>
-    
-    <div class="controls">
-        <button onclick="generateGrid()">🔄 新しい問題を作る</button>
-        <button class="reset" onclick="checkAnswers()">✅ 答え合わせ</button>
+<style>
+:root{
+  --bg:#f7f8ff;
+  --ink:#1f2937;
+  --line:#e5e7eb;
+  --accent:#4f46e5;
+  --shadow:0 10px 24px rgba(0,0,0,.08);
+  --mark: rgba(239,68,68,0.78);
+  --header-bg: #eef2ff;
+
+  --cellW:56px;
+  --cellH:46px;
+
+  --circleOuter:30px;
+  --circleInner:18px;
+  --circleSingle:26px;
+}
+*{ box-sizing:border-box; }
+
+body{
+  margin:0;
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wrap{ max-width:1200px; margin:16px auto; padding:0 12px 40px; }
+
+.layout{
+  display:grid;
+  grid-template-columns: 1fr 380px;
+  gap:12px;
+  align-items:start;
+}
+@media(max-width:980px){
+  .layout{ grid-template-columns:1fr; }
+}
+
+.panel{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:14px;
+  box-shadow:0 6px 12px rgba(0,0,0,.06);
+}
+.card{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:24px;
+  padding:14px;
+  box-shadow:var(--shadow);
+}
+
+.leftTopRow{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+  margin-bottom:10px;
+}
+.leftTopRow .leftHint{
+  font-weight:900;
+  color:#6b7280;
+  font-size:13px;
+}
+
+.peekBtn{
+  width:auto;
+  padding:8px 10px;
+  border-radius:12px;
+  border:2px solid rgba(79,70,229,.55);
+  box-shadow: 0 0 0 2px rgba(79,70,229,.10);
+  background:#fff;
+  font-weight:1000;
+  cursor:pointer;
+  line-height:1;
+}
+
+.rightStack{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.row{ display:flex; align-items:center; width:100%; }
+.titleText{ margin:0; font-size:20px; font-weight:1000; line-height:1.25; }
+
+.bestGroup{ display:flex; flex-direction:column; gap:8px; width:100%; }
+.bestBox{
+  display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:14px;
+  border:1px dashed rgba(79,70,229,.55); background:#fbfbff; font-weight:1000; width:100%;
+}
+.bestLeft{ display:flex; align-items:baseline; gap:8px; white-space:nowrap; min-width:0; }
+.bestLabel{ font-size:13px; opacity:.85; }
+.bestValue{ font-size:20px; letter-spacing:.4px; }
+
+.bestClearBtn{
+  width:28px; height:28px; padding:0; border-radius:8px; border:1px solid var(--line);
+  background:#fff; font-size:14px; font-weight:900; cursor:pointer; display:grid; place-items:center; flex:0 0 auto;
+}
+
+button{
+  padding:10px 12px; border-radius:12px; border:1px solid var(--line);
+  background:#fff; font-weight:900; cursor:pointer; width:100%;
+}
+button.primary{ background:var(--accent); border-color:transparent; color:#fff; }
+
+.makeBtns{ display:flex; gap:8px; width:100%; }
+.makeBtns button{
+  flex:1; padding:8px 6px; font-size:14px; white-space:nowrap;
+  border:2px solid rgba(79,70,229,.55);
+}
+
+.timer{
+  display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:10px 12px;
+  border-radius:14px; border:1px solid var(--line); background:#f8fafc; font-weight:1000; width:100%;
+}
+.timer.running{ border-color: rgba(79,70,229,.45); }
+.timerOff{ display:none; }
+
+.switch{
+  display:flex; align-items:center; justify-content:flex-start; gap:8px; padding:10px 12px;
+  border-radius:12px; border:1px solid var(--line); background:#fff; font-weight:900; cursor:pointer; width:100%;
+}
+
+.masuWrap{
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:#fff;
+}
+
+table{
+  border-collapse:separate;
+  border-spacing:0;
+  width:max-content;
+  min-width:100%;
+}
+th, td{
+  border-right:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+  padding:0;
+  width:var(--cellW);
+  height:var(--cellH);
+}
+th{
+  background:var(--header-bg);
+  color: #111827;
+  font-weight: 1000;
+  font-size: 20px;
+  text-align:center;
+  position:sticky;
+  z-index:2;
+}
+th.top{ top:0; }
+th.left{ left:0; z-index:3; }
+th.corner{
+  top:0; left:0; z-index:4;
+  background:#dbeafe;
+  font-size: 18px;
+  color: var(--accent);
+}
+
+.cell{ position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+.cell input{
+  width:100%; height:100%; border:0; outline:none; text-align:center;
+  font-size:18px; font-weight: 500; color: #4b5563; background:transparent; padding:0; display:block;
+}
+
+/* 判定色 */
+.cell.bad{ background:#fff7ed; }
+.cell.bad input{ color:#9a3412; font-weight: 800; }
+.cell.firstOk{ background:#ecfdf5; }
+.cell.lateOk{ background:#eef2ff; }
+.cell.revealing{ background:#f8fafc; }
+
+.cell.firstOk::before, .cell.firstOk::after, .cell.lateOk::after {
+  content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); border-radius:50%; pointer-events:none;
+}
+.cell.firstOk::before{ width:var(--circleOuter); height:var(--circleOuter); border:3px solid var(--mark); }
+.cell.firstOk::after{ width:var(--circleInner); height:var(--circleInner); border:3px solid var(--mark); }
+.cell.lateOk::after{ width:var(--circleSingle); height:var(--circleSingle); border:3px solid var(--mark); }
+
+.hankakuWarn{
+  position:absolute; top:-26px; left:50%; transform:translateX(-50%);
+  background:#fee2e2; color:#b91c1c; font-size:12px; font-weight:900; padding:4px 8px;
+  border-radius:8px; display:none; z-index:20;
+}
+.cell.warn .hankakuWarn{ display:block; }
+.score{ margin-top:12px; font-weight:1000; font-size:18px; }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+  <div class="layout">
+    <div class="panel">
+      <div class="leftTopRow">
+        <button id="peekBtn" class="peekBtn" type="button"><span>こたえを見る</span></button>
+        <div class="leftHint">※ 0.3秒 長押し</div>
+      </div>
+      <div class="masuWrap" id="masuWrap">
+        <div style="padding:12px;font-weight:900;color:#6b7280;">右のボタンで 百ます計算 を作ってください。</div>
+      </div>
+      <div id="score" class="score">点数：— / 100</div>
     </div>
 
-    <div id="timer">タイム: 0.0秒</div>
+    <div class="card">
+      <div class="rightStack">
+        <h1 class="titleText">百ます足し算</h1>
+        <div class="bestGroup">
+          <div class="bestBox"><button class="bestClearBtn" id="clearBestUpBtn">🗑</button>
+            <div class="bestLeft"><span class="bestLabel">🏆 上がり</span><span class="bestValue" id="bestUpText">—</span><span class="bestLabel">びょう</span></div>
+          </div>
+          <div class="bestBox"><button class="bestClearBtn" id="clearBestDownBtn">🗑</button>
+            <div class="bestLeft"><span class="bestLabel">🏆 下がり</span><span class="bestValue" id="bestDownText">—</span><span class="bestLabel">びょう</span></div>
+          </div>
+          <div class="bestBox"><button class="bestClearBtn" id="clearBestRandBtn">🗑</button>
+            <div class="bestLeft"><span class="bestLabel">🏆 バラバラ</span><span class="bestValue" id="bestRandText">—</span><span class="bestLabel">びょう</span></div>
+          </div>
+        </div>
+        <button class="primary" id="checkBtn">こたえあわせ</button>
+        <div id="timerInline" class="row">
+          <div class="timer" id="timerBox"><div class="left">⏱ <span class="value" id="timerText">0.0</span> びょう</div></div>
+        </div>
+        <label class="switch"><input type="checkbox" id="timingToggle" checked>タイムをはかる</label>
+        <div class="makeBtns">
+          <button id="makeUpBtn">上がり</button>
+          <button id="makeDownBtn">下がり</button>
+          <button id="makeRandBtn">バラバラ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-    <table id="grid">
-        </table>
+<script>
+function toHalfWidth(str){ return String(str).replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0)); }
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function fmtTime(sec){ if(!Number.isFinite(sec)) return "—"; return sec < 60 ? sec.toFixed(1) : `${Math.floor(sec/60)}分 ${ (sec%60).toFixed(1).padStart(4,"0") }`; }
 
-    <script>
-        let startTime;
-        let timerInterval;
-        let isRunning = false;
+/* 10x10の設定 */
+const SIZE = 10;
+// 足し算でよく使われる0-9または1-10などの配列を生成
+const BASE_NUMS = [1,2,3,4,5,6,7,8,9,0]; 
+const ASC = [0,1,2,3,4,5,6,7,8,9];
+const DESC = [9,8,7,6,5,4,3,2,1,0];
 
-        // ランダムな整数を生成 (0-9)
-        function getRandomInt() {
-            return Math.floor(Math.random() * 10);
-        }
+let timingEnabled = true, currentMode = "up", lastFocusedInput = null;
+let topNums = [], leftNums = [], answers = [], wrongChecks = [], solved = [], usedPeek = [];
+let tStart = null, tStop = null, tTick = null;
 
-        // グリッド生成関数
-        function generateGrid() {
-            const table = document.getElementById('grid');
-            table.innerHTML = ''; // クリア
-            resetTimer();
+const timerBox = document.getElementById("timerBox"), timerText = document.getElementById("timerText");
 
-            // 横軸の数字 (Header Row)
-            const topRowNums = Array.from({length: 10}, () => getRandomInt());
-            // 縦軸の数字 (Left Column)
-            const leftColNums = Array.from({length: 10}, () => getRandomInt());
+function timerReset(){ tStart = tStop = null; timerText.textContent = "0.0"; timerBox.classList.remove("running"); if(tTick){ clearInterval(tTick); tTick = null; } }
+function timerStart(){
+  if(!timingEnabled) return; tStart = performance.now(); tStop = null; timerBox.classList.add("running");
+  if(tTick) clearInterval(tTick);
+  tTick = setInterval(()=>{ const sec = (performance.now()-tStart)/1000; timerText.textContent = fmtTime(sec); }, 100);
+}
+function timerStop(){
+  if(!timingEnabled || tStart==null || tStop!=null) return;
+  tStop = performance.now(); const sec = (tStop - tStart)/1000; timerText.textContent = fmtTime(sec);
+  timerBox.classList.remove("running"); if(tTick){ clearInterval(tTick); tTick = null; }
+  tryUpdateBest(currentMode, sec);
+}
 
-            // 1行目（ヘッダー）作成
-            const headerRow = document.createElement('tr');
-            headerRow.appendChild(document.createElement('th')); // 左上の空角
-            headerRow.cells[0].innerText = "+"; // 足し算マーク
-            
-            topRowNums.forEach(num => {
-                const th = document.createElement('th');
-                th.innerText = num;
-                th.dataset.val = num;
-                headerRow.appendChild(th);
-            });
-            table.appendChild(headerRow);
+const BEST_KEYS = { up: "best_add_up", down: "best_add_down", rand: "best_add_rand" };
+function loadBest(mode){ const v = localStorage.getItem(BEST_KEYS[mode]); return v ? Number(v) : null; }
+function showAllBests(){
+  document.getElementById("bestUpText").textContent = fmtTime(loadBest("up"));
+  document.getElementById("bestDownText").textContent = fmtTime(loadBest("down"));
+  document.getElementById("bestRandText").textContent = fmtTime(loadBest("rand"));
+}
+function tryUpdateBest(mode, sec){
+  const best = loadBest(mode); if(best==null || sec < best){ localStorage.setItem(BEST_KEYS[mode], String(sec)); showAllBests(); }
+}
 
-            // 2行目以降（データ行）作成
-            leftColNums.forEach((leftNum, rowIdx) => {
-                const tr = document.createElement('tr');
-                
-                // 左側のヘッダーセル
-                const th = document.createElement('th');
-                th.innerText = leftNum;
-                th.dataset.val = leftNum;
-                tr.appendChild(th);
+function make(mode){
+  currentMode = mode;
+  // 足し算用の数値生成（ランダム時は1〜15くらいまで混ぜると少し難易度が上がって良い）
+  const getRandNums = () => Array.from({length:SIZE}, () => Math.floor(Math.random() * 10)); // 0-9
 
-                // 入力セル
-                topRowNums.forEach((topNum, colIdx) => {
-                    const td = document.createElement('td');
-                    const input = document.createElement('input');
-                    input.type = "number";
-                    input.dataset.answer = leftNum + topNum; // 正解をデータ属性に保持
-                    
-                    // 入力開始時にタイマー始動
-                    input.addEventListener('focus', startTimer);
-                    input.addEventListener('keydown', (e) => {
-                         // エンターキーで次の入力へ移動する簡易ロジック
-                        if (e.key === 'Enter') {
-                            const nextInput = document.querySelectorAll('input')[rowIdx * 10 + colIdx + 1];
-                            if (nextInput) nextInput.focus();
-                        }
-                    });
+  topNums = (mode==="up") ? [...ASC] : (mode==="down") ? [...DESC] : shuffle([...ASC]);
+  leftNums = (mode==="up") ? [...ASC] : (mode==="down") ? [...DESC] : shuffle([...ASC]);
+  
+  // 足し算ロジックに変更
+  answers = Array.from({length:SIZE}, (_,r)=> Array.from({length:SIZE}, (_,c)=> leftNums[r] + topNums[c]));
+  wrongChecks = Array(SIZE*SIZE).fill(0); solved = Array(SIZE*SIZE).fill(false); usedPeek = Array(SIZE*SIZE).fill(false);
+  render(); timerReset(); timerStart();
+}
 
-                    td.appendChild(input);
-                    tr.appendChild(td);
-                });
-                table.appendChild(tr);
-            });
-        }
+function render(){
+  const wrap = document.getElementById("masuWrap"); wrap.innerHTML = "";
+  const table = document.createElement("table");
+  const tr0 = document.createElement("tr");
+  const corner = document.createElement("th"); corner.className="corner top left"; corner.textContent="＋";
+  tr0.appendChild(corner);
+  topNums.forEach(n => { const th=document.createElement("th"); th.className="top"; th.textContent=n; tr0.appendChild(th); });
+  table.appendChild(tr0);
 
-        // タイマー機能
-        function startTimer() {
-            if (isRunning) return;
-            isRunning = true;
-            startTime = Date.now();
-            timerInterval = setInterval(() => {
-                const elapsed = (Date.now() - startTime) / 1000;
-                document.getElementById('timer').innerText = `タイム: ${elapsed.toFixed(1)}秒`;
-            }, 100);
-        }
+  for(let r=0; r<SIZE; r++){
+    const tr = document.createElement("tr");
+    const thL = document.createElement("th"); thL.className="left"; thL.textContent=leftNums[r];
+    tr.appendChild(thL);
+    for(let c=0; c<SIZE; c++){
+      const td = document.createElement("td");
+      const cell = document.createElement("div"); cell.className="cell"; cell.dataset.r=r; cell.dataset.c=c;
+      cell.innerHTML = `<span class="hankakuWarn">半角数字</span><input class="masuInput" inputmode="numeric">`;
+      const inp = cell.querySelector("input");
+      inp.addEventListener("focus", () => lastFocusedInput = inp);
+      inp.addEventListener("input", (e) => {
+        const val = toHalfWidth(e.target.value);
+        if(e.target.value !== val){ cell.classList.add("warn"); setTimeout(()=> cell.classList.remove("warn"), 1500); }
+        e.target.value = val;
+        // 自動フォーカス移動（足し算の答えは最大2桁なので、2桁入ったら次へ）
+        if(val.length >= String(answers[r][c]).length) focusByIndex(getInputs().indexOf(inp) + 1);
+        if(allCorrect()) timerStop();
+      });
+      inp.addEventListener("keydown", handleKeyNav);
+      td.appendChild(cell); tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  wrap.appendChild(table);
+  setTimeout(()=> focusByRC(0,0), 0);
+}
 
-        function stopTimer() {
-            isRunning = false;
-            clearInterval(timerInterval);
-        }
+function getInputs(){ return Array.from(document.querySelectorAll(".masuInput")); }
+function focusByRC(r, c){
+  const rr = (r+SIZE)%SIZE, cc = (c+SIZE)%SIZE;
+  const inp = document.querySelector(`.cell[data-r="${rr}"][data-c="${cc}"] input`);
+  if(inp){ inp.focus(); inp.select?.(); }
+}
+function focusByIndex(index){
+  const inputs = getInputs(); if(index >= inputs.length) { document.getElementById("checkBtn").focus(); return; }
+  const i = (index+inputs.length)%inputs.length; inputs[i].focus(); inputs[i].select?.();
+}
+function handleKeyNav(e){
+  if(e.key === "Enter"){ e.preventDefault(); focusByIndex(getInputs().indexOf(e.target) + (e.shiftKey ? -1 : 1)); }
+  if(!e.key.startsWith("Arrow")) return;
+  e.preventDefault(); const cell = e.target.closest(".cell"); let r=+cell.dataset.r, c=+cell.dataset.c;
+  if(e.key==="ArrowLeft") c--; if(e.key==="ArrowRight") c++; if(e.key==="ArrowUp") r--; if(e.key==="ArrowDown") r++;
+  focusByRC(r,c);
+}
 
-        function resetTimer() {
-            stopTimer();
-            document.getElementById('timer').innerText = "タイム: 0.0秒";
-        }
+function allCorrect(){ 
+  const inputs = getInputs();
+  if(inputs.some(inp => inp.value === "")) return false;
+  return inputs.every(inp => { 
+    const cell=inp.closest(".cell"); 
+    return +inp.value === answers[+cell.dataset.r][+cell.dataset.c]; 
+  }); 
+}
 
-        // 答え合わせ機能
-        function checkAnswers() {
-            stopTimer();
-            const inputs = document.querySelectorAll('input');
-            let correctCount = 0;
+function check(){
+  const cells = document.querySelectorAll(".cell"); let okCount = 0;
+  cells.forEach(cell => {
+    const r=+cell.dataset.r, c=+cell.dataset.c, idx=r*SIZE+c, inp=cell.querySelector("input"), val=inp.value.trim();
+    if(val==="") return;
+    if(+val === answers[r][c]){
+      if(!solved[idx]){ solved[idx]=true; cell.classList.add((wrongChecks[idx]===0 && !usedPeek[idx]) ? "firstOk" : "lateOk"); }
+      okCount++;
+    } else { wrongChecks[idx]++; cell.classList.add("bad"); }
+  });
+  document.getElementById("score").textContent = `点数：${okCount} / 100`;
+}
 
-            inputs.forEach(input => {
-                const userAnswer = parseInt(input.value);
-                const correctAnswer = parseInt(input.dataset.answer);
-                
-                // クラスをリセット
-                input.classList.remove('correct', 'incorrect');
+let peekTimer = null, peekTarget = null;
+function startPeek(e){
+  e.preventDefault(); if(!lastFocusedInput) return;
+  peekTimer = setTimeout(()=>{
+    const cell = lastFocusedInput.closest(".cell"); const r=+cell.dataset.r, c=+cell.dataset.c;
+    peekTarget = { inp: lastFocusedInput, val: lastFocusedInput.value, cell: cell };
+    lastFocusedInput.value = answers[r][c]; lastFocusedInput.readOnly = true;
+    cell.classList.add("revealing"); usedPeek[r*SIZE+c] = true;
+  }, 300);
+}
+function stopPeek(){ clearTimeout(peekTimer); if(peekTarget){ peekTarget.inp.value=peekTarget.val; peekTarget.inp.readOnly=false; peekTarget.cell.classList.remove("revealing"); peekTarget=null; } }
 
-                if (!isNaN(userAnswer) && userAnswer === correctAnswer) {
-                    input.classList.add('correct');
-                    correctCount++;
-                } else {
-                    input.classList.add('incorrect');
-                }
-            });
+const pb = document.getElementById("peekBtn");
+pb.addEventListener("mousedown", startPeek); pb.addEventListener("touchstart", startPeek, {passive:false});
+window.addEventListener("mouseup", stopPeek); window.addEventListener("touchend", stopPeek);
 
-            alert(`終了！\n正解数: ${correctCount} / 100\nかかった時間: ${document.getElementById('timer').innerText.replace('タイム: ', '')}`);
-        }
+document.getElementById("makeUpBtn").addEventListener("click", ()=>make("up"));
+document.getElementById("makeDownBtn").addEventListener("click", ()=>make("down"));
+document.getElementById("makeRandBtn").addEventListener("click", ()=>make("rand"));
+document.getElementById("checkBtn").addEventListener("click", check);
+document.getElementById("timingToggle").addEventListener("change", (e)=>{ timingEnabled=e.target.checked; document.getElementById("timerInline").classList.toggle("timerOff", !timingEnabled); timerReset(); });
+document.getElementById("clearBestUpBtn").addEventListener("click", ()=> { localStorage.removeItem(BEST_KEYS.up); showAllBests(); });
+document.getElementById("clearBestDownBtn").addEventListener("click", ()=> { localStorage.removeItem(BEST_KEYS.down); showAllBests(); });
+document.getElementById("clearBestRandBtn").addEventListener("click", ()=> { localStorage.removeItem(BEST_KEYS.rand); showAllBests(); });
 
-        // 初期化
-        generateGrid();
-    </script>
+showAllBests();
+</script>
 </body>
 </html>
